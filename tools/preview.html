@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#000}canvas{display:block}@font-face{font-family:Saira;src:url(../vendor/saira.woff2);font-weight:100 900}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { QUALITY } from '../src/core/config.js'; import { Sky } from '../src/render/sky.js'; import { Post } from '../src/render/post.js'; import { buildWorld } from '../src/world/city.js'; import { U } from '../src/render/atmos.js';
+const P=new URLSearchParams(location.search), q={...QUALITY[P.get('q')||'high']}; const W=innerWidth,H=innerHeight;
+const r=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true}); r.setSize(W,H); r.shadowMap.enabled=!!q.shadow; r.shadowMap.type=THREE.PCFSoftShadowMap; document.body.append(r.domElement); r.debug.checkShaderErrors=true;
+U.uInt.value=q.interiors;U.uRef.value=q.reflect;const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(60,W/H,.8,30000);
+await document.fonts.load('800 40px Saira');
+const t0=performance.now(); const w=await buildWorld(r,scene,q,(p,t)=>console.log(p,t)); console.log('built ms',performance.now()-t0,'buildings',w.buildings,'boxes',w.world.st.S[400*400],'props',w.props.items.length);
+const sky=new Sky(r,scene,q), post=new Post(r,q); post.setSize(W,H);
+window.shot=(o)=>{ sky.time=o.t??17.6; sky.gloom=o.g??0; if(o.mist!==undefined)post.mist=o.mist; if(o.off)sky.off.set(...o.off); if(o.c!==undefined)sky.cover=o.c; U.uWet.value=o.wet??0; U.uRain.value=o.wet??0; U.uTime.value=o.time??10; cam.fov=o.fov??60; cam.updateProjectionMatrix(); cam.position.set(...o.p); cam.lookAt(...o.l); cam.updateMatrixWorld(); const f=new THREE.Vector3(...(o.f||o.p)); w.stream(cam.position,true); w.light.follow(cam.position,true); sky.update(0,f,true); w.light.full(sky.lightDir); w.props.update(cam.position,true); w.shadowCull(cam.position);
+  const s=U.uSunDir.value.clone().multiplyScalar(1000).add(cam.position).project(cam); const vis=s.z<1&&sky.elev>-2; r.info.autoReset=false; r.info.reset(); post.render(scene,cam,{ex:sky.exposure,sun:new THREE.Vector2(s.x*.5+.5,s.y*.5+.5),rays:vis?1:0,sunC:new THREE.Color(1,.85,.65),flare:vis?1:0,time:1}); window.sky=sky;window.U=U;window.post=post;window.THREE_=THREE;return {near:w.props.farM.geometry.instanceCount,calls:r.info.render.calls,tris:r.info.render.triangles,elev:sky.elev}; };
+window.ready=true;
+</script>

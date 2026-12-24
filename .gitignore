@@ -1,0 +1,7 @@
+node_modules/
+work/
+shots/
+__pycache__/
+.DS_Store
+*.log
+*.raw

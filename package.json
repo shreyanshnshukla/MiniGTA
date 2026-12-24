@@ -1,0 +1,17 @@
+{
+  "name": "aerie",
+  "version": "1.0.0",
+  "description": "Aerie: an open-world action game over a condensed New York, in the browser. three.js, WebGL 2, Web Audio.",
+  "author": "Shreyansh Nandan Shukla",
+  "homepage": "https://github.com/shreyanshnshukla/MiniGTA#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/shreyanshnshukla/MiniGTA.git" },
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "npx --yes serve -l 8080 .",
+    "test": "node tools/qa.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

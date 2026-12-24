@@ -1,0 +1,7 @@
+* text=auto eol=lf
+assets/**/*.txt -text -diff linguist-generated
+assets/*.txt -text -diff linguist-generated
+*.webp binary
+*.woff2 binary
+*.jpg binary
+vendor/** -text linguist-vendored

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aerie over New York</title>
+<meta name="description" content="An original open-world 3D superhero game that runs in the browser. Fly a winged suit as Kestrel or swing on cables as Halyard over a living, condensed New York with traffic, crowds, weather, day and night, missions, drones and breakable scenery. Drive supercars, fly jets, launch rockets to orbit and dive submarines, take on a crime syndicate, or play the nine-chapter story. Keyboard and mouse, touch or gamepad. Also known as a flight game, a swinging game, a city sandbox.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="src/ui/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl3"></canvas><canvas id="hud"></canvas>
+<div id="ui"></div>
+<div id="load" class="lay"><h1>Aerie</h1><p id="lt">Loading the city</p><div id="bar"><i></i></div></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

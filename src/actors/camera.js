@@ -1,0 +1,27 @@
+// Camera rig: four play modes, collision, speed-reactive lens, trauma-based shake, and photo mode.
+import * as THREE from 'three';
+import { clamp, damp, dampAngle, lerp, smooth, wrapPi } from '../core/util.js';
+export const CAMS = ['Cinematic', 'Close', 'Helmet', 'Chase'];
+export class CameraRig {
+  constructor(cam, world) { this.cam = cam; this.world = world; this.yaw = Math.PI; this.pitch = -.05; this.mode = 0; this.dist = 6; this.pos = new THREE.Vector3(); this.tgt = new THREE.Vector3(); this.trauma = 0; this.fov = 62; this.t = 0; this.free = null; this.roll = 0; this.invert = false; this.sens = 1; this.shakeAmt = 1; this.idle = 9; this.aim = 0; this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); }
+  shake(k) { this.trauma = Math.min(1, this.trauma + k); }
+  look(dx, dy) { this.yaw = wrapPi(this.yaw - dx * this.sens); this.pitch = clamp(this.pitch - dy * this.sens * (this.invert ? -1 : 1), -1.45, 1.4); if (Math.abs(dx) + Math.abs(dy) > .0004) this.idle = 0; }
+  snap(p) { this.tgt.copy(p.p); this.tgt.y += 1.4; this.pos.copy(this.tgt); this.dist = 5; }
+  // riding something: each vehicle frames itself
+  ride(dt, r, inp) { this.t += dt; this.idle += dt; this.trauma = Math.max(0, this.trauma - dt * 1.5); if (this.free) return this._free(dt, inp); r.camera(dt, this, inp); }
+  update(dt, pl, inp, aiming) {
+    this.t += dt; this.idle += dt; this.trauma = Math.max(0, this.trauma - dt * 1.5); const c = this.cam, sp = pl.speed, asp = c.aspect; let fov = 62, D = 6.4, H = .55, side = .55, lag = 11; const fast = smooth(40, 230, sp);
+    if (this.free) return this._free(dt, inp);
+    // steer camera behind the hero when the player is not touching the look control
+    if (this.idle > (pl.hero === 'halyard' ? 1.1 : 1.6) && sp > 14 && pl.mode !== 'climb') { const h = Math.atan2(pl.v.x, pl.v.z); if (pl.hero === 'halyard') this.yaw = dampAngle(this.yaw, h, .9, dt); }
+    if (this.mode === 0) { const g = this.gk = damp(this.gk || 0, pl.mode === 'ground' ? 1 : 0, 3.5, dt); D = lerp(4.9, 3.8, g) - fast * .75; H = lerp(.62, .36, g); side = lerp(.72 - fast * .5, .60, g); fov = lerp(57, 55, g) + fast * 17; lag = 9; } else if (this.mode === 1) { D = 3.6 + fast * 1.4; H = .5; side = .7; fov = 64 + fast * 16; lag = 16; } else if (this.mode === 3) { D = 4.6 + fast * .6; H = .35; side = 0; fov = 72 + fast * 26; lag = 14; }
+    if (pl.hero === 'halyard' && pl.mode !== 'ground') { D += 1.6; fov += 8 * smooth(15, 60, sp); } this.aim = damp(this.aim, aiming ? 1 : 0, 9, dt); D = lerp(D, D * .74, this.aim); side = lerp(side, .95, this.aim * (this.mode === 3 ? 0 : 1)); fov -= this.aim * 8; if (asp < 1) { fov = 2 * Math.atan(Math.tan(fov / 114.6) * lerp(1.38, 1, clamp((asp - .45) / .55))) * 57.3; side *= .5; }
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), spi = Math.sin(this.pitch), f = this.a.set(sy * cp, spi, cy * cp);
+    if (this.mode === 2) { // helmet
+      const e = this.b.set(0, 1.72, .12); pl.rig.J.head.getWorldPosition(e); e.y += .08; this.pos.copy(e).addScaledVector(f, .16); c.position.copy(this.pos); fov = 78 + fast * 22 + (asp < 1 ? 14 : 0); this.roll = damp(this.roll, pl.mode === 'air' ? pl.roll * -.35 * (pl.bank || 0) : 0, 5, dt); }
+    else { const hx = pl.p.x, hy = pl.p.y + 1.45, hz = pl.p.z, k = 1 - Math.exp(-lag * dt); this.tgt.x += pl.v.x * dt; this.tgt.y += pl.v.y * dt; this.tgt.z += pl.v.z * dt; this.tgt.x += (hx - this.tgt.x) * k; this.tgt.y += (hy - this.tgt.y) * k; this.tgt.z += (hz - this.tgt.z) * k; if (this.tgt.distanceTo(this.b.set(hx, hy, hz)) > 14) this.tgt.copy(this.b);
+      const rx = -cy * side, rz = sy * side, ox = this.tgt.x + rx, oy = this.tgt.y + H, oz = this.tgt.z + rz; let d = D; const h = this.world.ray(ox, oy, oz, -f.x, -f.y, -f.z, D + .4); if (h) d = Math.max(.8, h.t - .35); this.dist = d < this.dist ? damp(this.dist, d, 28, dt) : damp(this.dist, d, 4, dt); if (this.dist > d + .5) this.dist = d + .5; this.pos.set(ox - f.x * this.dist, oy - f.y * this.dist, oz - f.z * this.dist); const g = this.world.terrain(this.pos.x, this.pos.z) + .35; if (this.pos.y < g) this.pos.y = g; c.position.copy(this.pos); this.roll = damp(this.roll, pl.mode === 'air' && pl.hero === 'kestrel' ? pl.roll * -.16 * (pl.bank || 0) : pl.mode === 'swing' ? pl.roll * -.12 : 0, 4, dt); }
+    const s = (this.trauma ** 2 * .055 + fast * .0024 * (pl.boosting ? 1 : .4)) * this.shakeAmt, n = (a) => Math.sin(this.t * 37 * a) * Math.sin(this.t * 23.3 * a + a); c.rotation.set(0, 0, 0, 'YXZ'); c.rotation.y = this.yaw + Math.PI + n(1.1) * s; c.rotation.x = this.pitch + n(1.37) * s; c.rotation.z = this.roll + n(.83) * s * 1.2; this.fov = damp(this.fov, fov, 4.5, dt); c.fov = this.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); }
+  _free(dt, inp) { const F = this.free, c = this.cam, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), k = (inp.boost ? 34 : 9) * dt; F.x += (sy * cp * inp.move.y - cy * inp.move.x) * k; F.z += (cy * cp * inp.move.y + sy * inp.move.x) * k; F.y += (Math.sin(this.pitch) * inp.move.y + (inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * k; F.y = Math.max(this.under ? this.under(F.x, F.z) + .5 : this.world.terrain(F.x, F.z) + .3, F.y); c.position.copy(F); c.rotation.set(this.pitch, this.yaw + Math.PI, 0, 'YXZ'); c.fov = this.photoFov || 50; c.updateProjectionMatrix(); c.updateMatrixWorld(); }
+  dir(out) { return out.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); }
+}
